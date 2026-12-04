@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import Footer from '../components/Footer';
 import Nav from '../components/Nav';
+import { SessionDetail } from './SessionsPage';
 import { getBlogPost } from './blogPosts';
 
 const SITE = 'https://www.ashesstack.cloud';
@@ -35,6 +36,7 @@ export default function BlogPostPage() {
     return () => schema.remove();
   }, [post]);
 
+  if (slug.startsWith("session-")) return <SessionDetail article/>;
   if (!post) return <Navigate to="/blog" replace/>;
   const published = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${post.published}T00:00:00Z`));
 

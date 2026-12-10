@@ -1,3 +1,4 @@
+import {useEffect,useState} from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { ArrowUpRight, Image, CalendarDays } from 'lucide-react';
 import Nav from '../components/Nav';
@@ -7,7 +8,10 @@ import { sessions, type Session } from './sessionsData';
 import './sessions.css';
 
 function Gallery({session}:{session:Session}) {
-  return <div className="session-gallery">{session.images?.length ? session.images.map(img=><img key={img.src} src={img.src} alt={img.alt} loading="lazy"/>) : <div className="session-placeholder"><Image aria-hidden="true"/><span>Event photography coming soon</span></div>}</div>;
+  const [remote,setRemote]=useState<string[]>([]);
+  useEffect(()=>{let active=true;setRemote([]);fetch('/api/campaigns?mode=session-media&slug='+encodeURIComponent(session.slug)).then(r=>r.ok?r.json():null).then(data=>{if(active&&Array.isArray(data?.images))setRemote(data.images);}).catch(()=>{});return()=>{active=false;};},[session.slug]);
+  const photos=remote.length?remote.map((src,i)=>({src,alt:session.title+' — photo '+(i+1)})):session.images||[];
+  return <div className="session-gallery">{photos.length?photos.map((img,i)=><img key={i} src={img.src} alt={img.alt} loading="lazy"/>):<div className="session-placeholder"><Image aria-hidden="true"/><span>Event photography coming soon</span></div>}</div>;
 }
 export function SessionCards(){return <>{sessions.map(s=><article className="blog-card" key={s.slug}><div className="blog-card-meta"><span>{s.status}</span><span>{s.category}</span></div><Gallery session={s}/><h2><Link to={'/sessions/'+s.slug}>{s.title}</Link></h2><p>{s.date} · {s.role}</p><p>{s.description}</p><Link className="blog-read" to={'/sessions/'+s.slug}>VIEW SESSION <ArrowUpRight/></Link><Link to={'/blog/session-'+s.slug}>READ ARTICLE</Link></article>)}</>}
 export default function SessionsPage(){

@@ -1,4 +1,4 @@
-import { StrictMode, lazy, Suspense } from 'react';
+import { Component, StrictMode, lazy, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import App from './App'; import ProcessScrollFlight from './ProcessScrollFlight'; import LowerPageSocials from './LowerPageSocials'; import AnalyticsTracker from './analytics/AnalyticsTracker'; import { setupAshesPwa } from './pwa';
@@ -10,9 +10,14 @@ const AboutPage=lazy(()=>import('./pages/AboutPage')); const WorkPage=lazy(()=>i
 const AdminCampaigns=lazy(()=>import('./portal/AdminCampaigns'));
 const Workspace=lazy(()=>import('./workspace/Workspace')); const WorkspaceLogin=lazy(()=>import('./workspace/WorkspaceLogin')); const WorkspaceShare=lazy(()=>import('./workspace/WorkspaceShare'));
 setupAshesPwa(); function Home(){return <><App/><ProcessScrollFlight/><LowerPageSocials/></>} function RouteFallback(){return <main style={{minHeight:'100vh',background:'#080909',color:'#f4f3ef',display:'grid',placeItems:'center',fontFamily:'Inter,system-ui,sans-serif'}}><div><b>ASHES</b><p style={{color:'#aaa'}}>Loading this page…</p></div></main>}
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><AnalyticsTracker/><Suspense fallback={<RouteFallback/>}><Routes>
+class RouteErrorBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<main style={{minHeight:'100vh',padding:32,background:'#080909',color:'#fff'}}><h1>Page could not load</h1><p>Reload to get the latest version. Your saved data is unaffected.</p><button onClick={()=>window.location.reload()}>Reload page</button> <a href="/admin/dashboard" style={{color:'#fff'}}>Admin dashboard</a></main>:this.props.children;}
+}
+createRoot(document.getElementById('root')!).render(<StrictMode><RouteErrorBoundary><BrowserRouter><AnalyticsTracker/><Suspense fallback={<RouteFallback/>}><Routes>
 <Route path="/" element={<Home/>}/><Route path="/about" element={<AboutPage/>}/><Route path="/work" element={<WorkPage/>}/><Route path="/expertise" element={<ExpertisePage/>}/><Route path="/process" element={<ProcessPage/>}/><Route path="/contact" element={<ContactPage/>}/><Route path="/reviews" element={<ReviewsPage/>}/><Route path="/privacy" element={<PrivacyPage/>}/><Route path="/terms" element={<TermsPage/>}/><Route path="/refund" element={<RefundPage/>}/>
 <Route path="/brain/docs" element={<BrainDocsPage/>}/><Route path="/brain/docs/:client" element={<BrainConnectPage/>}/><Route path="/connect" element={<ConnectPage/>}/><Route path="/guides" element={<GuidesPage/>}/><Route path="/guides/:slug" element={<GuidePage/>}/><Route path="/blog" element={<BlogPage/>}/><Route path="/blog/cute-qr-code-generator" element={<EagerCuteQRBlogPage/>}/><Route path="/blog/what-should-i-say-to-a-client" element={<SayItClientReplyBlogPage/>}/><Route path="/blog/what-should-i-post-today" element={<TrendDropBlogPage/>}/><Route path="/sessions" element={<SessionsPage/>}/><Route path="/sessions/:slug" element={<SessionDetail/>}/><Route path="/blog/:slug" element={<BlogPostPage/>}/><Route path="/hire/3d-websites" element={<ThreeDServicePage/>}/><Route path="/pricing" element={<PricingPage/>}/>
 <Route path="/workspace" element={<Workspace/>}/><Route path="/workspace/login" element={<WorkspaceLogin/>}/><Route path="/workspace/share/:token" element={<WorkspaceShare/>}/><Route path="/login" element={<WorkspaceLogin/>}/><Route path="/signup" element={<WorkspaceLogin/>}/>
 <Route path="/portal/login" element={<Login/>}/><Route path="/portal/signup" element={<Signup/>}/><Route path="/portal" element={<Portal/>}/><Route path="/team" element={<TeamPortal/>}/><Route path="/admin" element={<AdminHome/>}/><Route path="/admin/dashboard" element={<AdminDashboard/>}/><Route path="/admin/analytics" element={<AdminAnalytics/>}/><Route path="/admin/team" element={<AdminTeam/>}/><Route path="/admin/campaigns" element={<AdminCampaigns/>}/><Route path="/admin/reviews" element={<AdminReviews/>}/><Route path="/admin/finance" element={<AdminFinance/>}/><Route path="/admin/account" element={<AdminAccount/>}/><Route path="/admin/client/:id" element={<AdminClientDetail/>}/>
-</Routes></Suspense></BrowserRouter></StrictMode>);
+</Routes></Suspense></BrowserRouter></RouteErrorBoundary></StrictMode>);

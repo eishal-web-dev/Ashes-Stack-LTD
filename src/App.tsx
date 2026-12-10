@@ -65,7 +65,7 @@ function SignalNetwork(){
 
 export default function App(){
   useSEO({
-    title: 'Ashes Stack | AI, Full-Stack & 3D Software Studio',
+    title: 'Ashes Stack',
     description: 'Ashes Stack is a design-led software studio founded by Eishal in Islamabad, building web applications, AI systems and immersive 3D experiences for clients worldwide.',
     path: '/',
   });

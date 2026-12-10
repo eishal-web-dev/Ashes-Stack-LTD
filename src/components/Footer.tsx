@@ -13,6 +13,7 @@ export default function Footer() {
         <Link to="/workspace">BRAIN</Link>
         <Link to="/pricing">PRICING</Link>
         <Link to="/hire/3d-websites">HIRE ASHES</Link>
+        <Link to="/sessions">SESSIONS</Link>
         <Link to="/blog">BLOG</Link>
         <Link to="/guides">GUIDES</Link>
         <Link to="/reviews">REVIEWS</Link>

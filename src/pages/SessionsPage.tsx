@@ -1,0 +1,24 @@
+import { Link, useParams, Navigate } from 'react-router-dom';
+import { ArrowUpRight, Image, CalendarDays } from 'lucide-react';
+import Nav from '../components/Nav';
+import Footer from '../components/Footer';
+import { useSEO } from '../useSEO';
+import { sessions, type Session } from './sessionsData';
+import './sessions.css';
+
+function Gallery({session}:{session:Session}) {
+  return <div className="session-gallery">{session.images?.length ? session.images.map(img=><img key={img.src} src={img.src} alt={img.alt} loading="lazy"/>) : <div className="session-placeholder"><Image aria-hidden="true"/><span>Event photography coming soon</span></div>}</div>;
+}
+export function SessionCards(){return <>{sessions.map(s=><article className="blog-card" key={s.slug}><div className="blog-card-meta"><span>{s.status}</span><span>{s.category}</span></div><Gallery session={s}/><h2><Link to={'/sessions/'+s.slug}>{s.title}</Link></h2><p>{s.date} · {s.role}</p><p>{s.description}</p><Link className="blog-read" to={'/sessions/'+s.slug}>VIEW SESSION <ArrowUpRight/></Link><Link to={'/blog/session-'+s.slug}>READ ARTICLE</Link></article>)}</>}
+export default function SessionsPage(){
+ useSEO({title:'Sessions & Workshops | Ashes Stack',description:'Explore founder-led learning, design workshops, community events and professional development.',path:'/sessions'});
+ return <><Nav/><main className="blog-index"><header className="blog-hero"><p>ASHES · LEARNING & COMMUNITY</p><h1>Learn. Create.<br/><span>Build together.</span></h1><div className="blog-hero-bottom"><p>Explore workshops, community events and educational initiatives featuring Ashes Stack founder Eishal.</p><Link to="/blog">READ OUR BLOG <ArrowUpRight/></Link></div></header><section className="blog-grid" aria-label="Sessions and workshops"><SessionCards/></section></main><Footer/></>;
+}
+export function SessionDetail({article=false}:{article?:boolean}){
+ const {slug=''}=useParams();
+ const s=sessions.find(item=>item.slug===(article?slug.replace(/^session-/,''):slug));
+ const path=article?'/blog/'+slug:'/sessions/'+slug;
+ useSEO({title:(s?.title||'Sessions')+(article?' — Community journal':'')+' | Ashes Stack',description:s?.description||'Explore Ashes Stack sessions.',path});
+ if(!s)return <Navigate to={article?'/blog':'/sessions'} replace/>;
+ return <><Nav/><main className="blog-post session-detail"><article><Link className="blog-back" to={article?'/blog':'/sessions'}>← {article?'ALL ARTICLES':'ALL SESSIONS'}</Link><header><div className="blog-post-meta"><span>{s.category}</span><span>{s.status}</span><span>{s.date}</span></div><h1>{s.title}</h1><p>{s.description}</p></header><Gallery session={s}/><div className="blog-content"><section><h2>{article?'Community journal':'About the session'}</h2>{article?s.article.map(p=><p key={p}>{p}</p>):<><p>{s.description}</p><p><CalendarDays size={18}/> {s.date} · {s.role}</p><p>{s.facts}</p><h2>Topics</h2><ul>{s.topics.map(t=><li key={t}>{t}</li>)}</ul></>}</section><section><h2>Registration</h2>{s.registrationUrl?<a className="blog-primary-cta" href={s.registrationUrl} target="_blank" rel="noreferrer">{s.status==='Completed'?'Original event listing':'Register for this session'} <ArrowUpRight/></a>:<p>{s.status==='Completed'?'This event has ended. Original registration link is not yet available in this archive.':'Registration details will be published once confirmed.'}</p>}<Link className="blog-read" to={article?'/sessions/'+s.slug:'/blog/session-'+s.slug}>{article?'VIEW SESSION DETAILS':'READ THE EVENT ARTICLE'} <ArrowUpRight/></Link></section></div></article></main><Footer/></>;
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ashes-shell-v1';
+const CACHE_NAME = 'ashes-shell-v2';
 const CORE_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -29,11 +29,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/assets/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
+      fetch(request, {cache:'no-store'}).catch(async () => {
         const cached = await caches.match('/');
         return cached || Response.error();
       })

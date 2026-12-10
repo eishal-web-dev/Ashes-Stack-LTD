@@ -21,7 +21,7 @@ export default function ContactPage() {
         </p>
 
         <div className="page-body">
-          <div className="contact-methods">
+          <div className="contact-methods"><div className="contact-method"><b>COMPANY ADDRESS</b><address style={{fontStyle:'normal',lineHeight:1.6}}>Ashes Stack LTD<br/>Unit A<br/>82 James Carter Road<br/>Mildenhall<br/>IP28 7DE<br/>United Kingdom</address></div>
             <a className="contact-method" href="mailto:contact@ashesstack.cloud">
               <b>EMAIL</b>
               <span>contact@ashesstack.cloud</span>

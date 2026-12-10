@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Settings, LogOut, Star, Wallet, UserCog, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Users, Settings, LogOut, Star, Wallet, UserCog, BarChart3, Image } from 'lucide-react';
 import { logout, Me } from './api';
 import NotificationBell from './NotificationBell';
 
@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { to: '/admin/team', label: 'Team', icon: UserCog },
   { to: '/admin/finance', label: 'Finance', icon: Wallet },
   { to: '/admin/reviews', label: 'Reviews', icon: Star },
+  { to: '/admin/campaigns', label: 'Campaigns & Media', icon: Image },
   { to: '/admin/account', label: 'Account', icon: Settings },
 ];
 

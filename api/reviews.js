@@ -1,9 +1,11 @@
+import campaignHandler from '../lib/campaigns.js';
 import { dbConnect } from "../lib/mongodb.js";
 import Review from "../models/Review.js";
 import { getUserFromReq } from "../lib/auth.js";
 import { logActivity } from "../lib/logActivity.js";
 
 export default async function handler(req, res) {
+  if (req.query.resource === 'campaigns') return campaignHandler(req, res);
   await dbConnect();
 
   if (req.method === "GET") {

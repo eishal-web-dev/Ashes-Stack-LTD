@@ -15,6 +15,7 @@ export default function Footer() {
         <Link to="/hire/3d-websites">HIRE ASHES</Link>
         <Link to="/sessions">SESSIONS</Link>
         <Link to="/blog">BLOG</Link>
+        <Link to="/books">BOOKS &amp; PUBLICATIONS</Link>
         <Link to="/guides">GUIDES</Link>
         <Link to="/reviews">REVIEWS</Link>
         <Link to="/privacy">PRIVACY</Link>

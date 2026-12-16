@@ -98,7 +98,7 @@ section{content-visibility:auto;contain-intrinsic-size:800px}section.hero{conten
 .nav nav>a:not(.nav-cta):hover{background:#d8d5ce!important;color:#080909!important}
 .nav>.nav-cta{justify-self:end;display:inline-flex;align-items:center;gap:18px;padding:14px 20px!important;border:1px solid #ffffff28;border-radius:999px;background:#090a0ab8;backdrop-filter:blur(16px);font:700 .55rem/1 "Courier New",monospace;letter-spacing:.05em;box-shadow:inset 0 1px #ffffff16}
 .nav>.nav-cta:hover{border-color:#ff62c788;background:#141013;color:#fff}.nav>.nav-cta span{color:var(--pink)}
-@media(max-width:800px){
+@media(max-width:1180px){
  .nav{top:12px!important;left:12px!important;right:12px!important;display:flex!important;justify-content:space-between}
  .nav-brand{height:46px;padding-right:10px}.nav-brand>span{display:none}
  .nav>.nav-cta{margin-left:auto;margin-right:8px;padding:13px 15px!important;font-size:.5rem}
@@ -152,4 +152,27 @@ section{content-visibility:auto;contain-intrinsic-size:800px}section.hero{conten
  .hero-phoenix.phoenix-vr img{
   filter:brightness(.55) saturate(.78) contrast(1.14) drop-shadow(0 18px 35px #000d)!important;
  }
+}
+
+
+/* Keep the three floating navigation groups evenly spaced, including Books. */
+@media (min-width:1181px) {
+  header.nav {
+    grid-template-columns: max-content minmax(0,1fr) max-content;
+    column-gap: clamp(12px,1.3vw,24px);
+  }
+  header.nav > nav {
+    max-width:100%;
+    min-width:0;
+    justify-content:center;
+    gap:3px!important;
+    white-space:nowrap;
+  }
+  header.nav > nav > a:not(.nav-cta) {
+    padding-inline:clamp(9px,1.15vw,18px)!important;
+  }
+  header.nav > div:not(.nav-brand) {justify-self:end;}
+}
+@media (max-width:1180px) {
+  header.nav > nav {gap:3px!important;max-height:calc(100dvh - 88px);overflow-y:auto;}
 }

@@ -30,3 +30,10 @@ test("trusted Vercel IP only, no token or query logging", () => {
     assert.notEqual(rateKey("login","192.0.2.1",0),rateKey("login","192.0.2.1",600000));
   } finally {if(old===undefined) delete process.env.VERCEL; else process.env.VERCEL=old;}
 });
+
+import { parseCookie, stringifySetCookie } from "cookie";
+test("upgraded cookie serialization preserves protection", () => {
+  const rendered = stringifySetCookie({name:"ashes_token",value:"test.token",httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:43200});
+  assert.match(rendered,/HttpOnly/i); assert.match(rendered,/Secure/i); assert.match(rendered,/SameSite=Lax/i);
+  assert.equal(parseCookie("ashes_token=test.token").ashes_token,"test.token");
+});

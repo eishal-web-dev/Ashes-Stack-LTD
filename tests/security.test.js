@@ -37,3 +37,25 @@ test("upgraded cookie serialization preserves protection", () => {
   assert.match(rendered,/HttpOnly/i); assert.match(rendered,/Secure/i); assert.match(rendered,/SameSite=Lax/i);
   assert.equal(parseCookie("ashes_token=test.token").ashes_token,"test.token");
 });
+
+import { matchesOwnerProof, nonceFor, randomSecret, validPassword, ownerFilter } from "../lib/recoveryPolicy.js";
+test("recovery binds verified owner, time and browser", () => {
+  const secret = randomSecret();
+  const proof = { nonce: nonceFor(secret), email: "owner@example.org", email_verified: true, iat: 1000 };
+  const matches = (patch, cookie = secret) => matchesOwnerProof({ ...proof, ...patch }, cookie, email => email === proof.email, 1000);
+  assert.equal(matches({}), true);
+  assert.equal(matches({}, randomSecret()), false);
+  assert.equal(matches({ nonce: undefined }), false);
+  assert.equal(matches({ email_verified: false }), false);
+  assert.equal(matches({ email: "other@example.org" }), false);
+  assert.equal(matches({ iat: 699 }), false);
+  assert.equal(matches({ iat: 1031 }), false);
+});
+test("recovery guards password limits and account state", () => {
+  assert.equal(validPassword("a".repeat(12)), true);
+  assert.equal(validPassword("a".repeat(11)), false);
+  assert.equal(validPassword(" ".repeat(20)), false);
+  assert.equal(validPassword("é".repeat(37)), false);
+  assert.deepEqual(ownerFilter({userId:"abc", email:"owner@example.org", version:3}),
+    {_id:"abc", email:"owner@example.org", role:"admin", disabledAt:null, sessionVersion:3});
+});

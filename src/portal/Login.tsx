@@ -1,3 +1,4 @@
+import ForgotPassword from './ForgotPassword';
 import { useState, FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import GoogleSignInButton from './GoogleSignInButton';
@@ -8,6 +9,8 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '', mfaCode: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  if (searchParams.has('forgot')) return <ForgotPassword />;
 
   function safeNext() {
     const next = searchParams.get('next') || '';
@@ -50,8 +53,11 @@ export default function Login() {
               <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div className="portal-field">
-              <label>Password</label>
-              <input type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline'}}>
+                <label htmlFor="portal-password">Password</label>
+                <a className="portal-link" style={{fontSize:'.8rem'}} href="/portal/login?forgot=1">Forgot password?</a>
+              </div>
+              <input id="portal-password" autoComplete="current-password" type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </div>
             <div className="portal-field">
               <label>Authenticator or recovery code (if enabled)</label>

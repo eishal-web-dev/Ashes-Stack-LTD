@@ -1,3 +1,4 @@
+import { recover } from "../../lib/passwordRecovery.js";
 import { dbConnect } from "../../lib/mongodb.js";
 import User from "../../models/User.js";
 import bcrypt from "bcryptjs";
@@ -82,7 +83,7 @@ async function doGoogle(req, res) {
     await securityEvent(req, "portal_google_login_failed", undefined, "denied");
     return res.status(401).json({ error: "Could not verify Google account." });
   }
-  if (!payload?.email || payload.email_verified !== true) return res.status(401).json({ error: "Verified Google email required." });
+  if (String(payload?.nonce || "").startsWith("reset_") || !payload?.email || payload.email_verified !== true) return res.status(401).json({ error: "Verified Google email required." });
 
   const user = await User.findOne({ email: payload.email.toLowerCase().trim() });
   if (!user) {
@@ -119,6 +120,7 @@ export default async function handler(req, res) {
   const { action } = req.query;
   try {
     if (!safeRequest(req)) return res.status(403).json({ error: "Cross-origin request denied" });
+    if (["recovery-start", "recovery-verify", "reset-password"].includes(action)) return await recover(req, res, googleClient);
     if (["signup", "login", "google"].includes(action) && req.method === "POST" && !await rateLimit(req, res, "portal-auth", 15)) return;
     if (action === "signup") return await doSignup(req, res);
     if (action === "login") return await doLogin(req, res);

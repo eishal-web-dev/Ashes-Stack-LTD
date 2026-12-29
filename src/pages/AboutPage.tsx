@@ -5,7 +5,7 @@ import { useSEO } from '../useSEO';
 export default function AboutPage() {
   useSEO({
     title: 'About Ashes Stack — Software Studio Founded by Eishal',
-    description: 'Meet Ashes Stack, a design-led software studio founded by Eishal in Islamabad, Pakistan, building full-stack products, AI systems and immersive 3D experiences worldwide.',
+    description: 'Meet Ashes Stack, a London-based software studio founded by Eishal. We build full-stack products, AI systems and immersive 3D experiences worldwide.',
     path: '/about',
   });
 
@@ -16,7 +16,7 @@ export default function AboutPage() {
         <div className="page-kicker">ABOUT ASHES</div>
         <h1>ASHES IS A DESIGN-LED<br/>SOFTWARE HOUSE FOR<br/>BRANDS THAT REFUSE<br/><span>TO BE BORING.</span></h1>
         <p className="page-lede">
-          Ashes Stack is a software studio founded by Eishal in Islamabad, Pakistan.
+          Ashes Stack is a software studio founded by Eishal and based in London, UK.
           We build websites, web applications, and AI-powered products for startups and growing
           brands — specializing in custom web design, full-stack development, product engineering,
           AI integration, and immersive 3D web experiences.
@@ -35,9 +35,9 @@ export default function AboutPage() {
             </div>
             <div className="page-card" style={{ '--accent': '#ad77ff' } as React.CSSProperties}>
               <div className="page-card-num">WHERE WE WORK</div>
-              <h3>Islamabad · Worldwide</h3>
+              <h3>London · Worldwide</h3>
               <p>
-                Based in Islamabad and building remotely for clients everywhere—local businesses,
+                Based in London and building remotely for clients everywhere—local businesses,
                 international startups and growing teams. Remote-first and deadline-serious.
               </p>
             </div>

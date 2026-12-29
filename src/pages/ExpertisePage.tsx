@@ -13,7 +13,7 @@ const powers = [
 export default function ExpertisePage() {
   useSEO({
     title: 'Expertise — AI, Web, Mobile & 3D Development | Ashes Stack',
-    description: 'Ashes Stack specializes in AI systems, full-stack web development, mobile apps and immersive 3D websites for clients in Pakistan and worldwide.',
+    description: 'Ashes Stack specializes in AI systems, full-stack web development, mobile apps and immersive 3D websites for clients worldwide.',
     path: '/expertise',
   });
 

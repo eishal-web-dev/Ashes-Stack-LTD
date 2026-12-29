@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ashes-shell-v2';
+const CACHE_NAME = 'ashes-shell-v3';
 const CORE_ASSETS = [
   '/',
   '/manifest.webmanifest',

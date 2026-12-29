@@ -1,7 +1,7 @@
 import campaignHandler from '../lib/campaigns.js';
 import { dbConnect } from "../lib/mongodb.js";
 import Review from "../models/Review.js";
-import { getUserFromReq } from "../lib/auth.js";
+import { getUserFromReq, portalIncidentLockdown } from "../lib/auth.js";
 import { logActivity } from "../lib/logActivity.js";
 
 export default async function handler(req, res) {
@@ -40,6 +40,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
+    if (portalIncidentLockdown()) return res.status(423).json({ error: "Deletion paused to preserve incident evidence." });
     const authUser = await getUserFromReq(req);
     if (!authUser || authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
     const { id } = req.query;

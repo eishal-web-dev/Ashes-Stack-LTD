@@ -33,7 +33,7 @@ export default function Signup() {
           <form onSubmit={onSubmit}>
             <div className="portal-field"><label>Full name</label><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
             <div className="portal-field"><label>Email</label><input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-            <div className="portal-field"><label>Password (min 6 characters)</label><input type="password" required minLength={6} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+            <div className="portal-field"><label>Password (min 12 characters)</label><input type="password" required minLength={12} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
             <button className="pill-btn solid" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>{loading ? 'Creating…' : 'Create portal account'}</button>
           </form>
           <p style={{ fontSize: '.68rem', marginTop: 20, color: '#8c8982' }}>Already have a portal account? <Link className="portal-link" to="/portal/login">Portal sign in</Link></p>

@@ -1,6 +1,6 @@
 import { dbConnect } from "../../lib/mongodb.js";
 import DocRecord from "../../models/DocRecord.js";
-import { getUserFromReq } from "../../lib/auth.js";
+import { getUserFromReq, portalIncidentLockdown } from "../../lib/auth.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -20,6 +20,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
+    if (portalIncidentLockdown()) return res.status(423).json({ error: "Deletion paused to preserve incident evidence." });
     if (authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
     const { clientId } = req.query;
     if (!clientId) return res.status(400).json({ error: "clientId is required" });

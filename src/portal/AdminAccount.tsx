@@ -4,6 +4,7 @@ import { getMe, Me } from './api';
 import AccountSettings from './AccountSettings';
 import { BlobLoaderCentered } from '../components/BlobLoader';
 import AdminLayout from './AdminLayout';
+import OwnerMfa from './OwnerMfa';
 
 export default function AdminAccount() {
   const navigate = useNavigate();
@@ -41,14 +42,14 @@ export default function AdminAccount() {
       <div className="portal-page-head">
         <div className="portal-eyebrow">YOUR ACCOUNT</div>
         <h1 className="portal-h1">Admin settings</h1>
-        <p className="portal-sub">Update your login email and password here.</p>
+        <p className="portal-sub">Manage your password, authenticator and security notifications.</p>
       </div>
 
       <div className="portal-card">
         <h2 className="portal-h2">Email notifications (Gmail)</h2>
         <p className="portal-sub" style={{ marginTop: -2 }}>
           When configured, clients and team members automatically get an email — with the document attached —
-          every time you send them something, plus a welcome email with their login details when you create their account.
+          every time you send them something, plus a welcome email with secure sign-in instructions. Security alerts also use this mail connection.
         </p>
 
         {mailConfigured ? (
@@ -73,6 +74,7 @@ export default function AdminAccount() {
         )}
       </div>
 
+      <OwnerMfa />
       <AccountSettings profile={{ name: user.name, email: user.email }} onUpdated={() => {}} />
     </AdminLayout>
   );

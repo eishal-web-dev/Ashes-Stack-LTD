@@ -5,7 +5,7 @@ import GoogleSignInButton from './GoogleSignInButton';
 export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [form, setForm] = useState({ email: '', password: '', mfaCode: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -53,11 +53,15 @@ export default function Login() {
               <label>Password</label>
               <input type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             </div>
+            <div className="portal-field">
+              <label>Authenticator or recovery code (if enabled)</label>
+              <input type="text" autoComplete="one-time-code" value={form.mfaCode} onChange={(e) => setForm({ ...form, mfaCode: e.target.value })} />
+            </div>
             <button className="pill-btn solid" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
               {loading ? 'Signing in…' : 'Sign in to portal'}
             </button>
           </form>
-          {!safeNext() && <GoogleSignInButton onError={setError} />}
+          {!safeNext() && <GoogleSignInButton onError={setError} mfaCode={form.mfaCode} />}
           <p style={{ fontSize: '.68rem', marginTop: 20, color: '#8c8982' }}>
             Need a portal account? <Link className="portal-link" to="/portal/signup">Create portal account</Link>
           </p>

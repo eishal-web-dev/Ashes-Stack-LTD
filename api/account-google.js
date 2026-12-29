@@ -211,7 +211,7 @@ async function handleGoogle(req, res) {
   try {
     const ticket = await client.verifyIdToken({ idToken, audience: process.env.GOOGLE_CLIENT_ID });
     const payload = ticket.getPayload();
-    if (!payload?.email) return res.status(401).json({ error: "Google account has no email." });
+    if (!payload?.email || payload.email_verified !== true) return res.status(401).json({ error: "Verified Google email required." });
 
     const email = payload.email.toLowerCase().trim();
     const name = String(payload.name || email.split("@")[0]).trim().slice(0, 120);

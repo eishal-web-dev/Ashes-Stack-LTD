@@ -1,7 +1,7 @@
 import { dbConnect } from "../lib/mongodb.js";
 import Task from "../models/Task.js";
 import User from "../models/User.js";
-import { getUserFromReq } from "../lib/auth.js";
+import { getUserFromReq, portalIncidentLockdown } from "../lib/auth.js";
 import { notify } from "../lib/notify.js";
 import { logActivity } from "../lib/logActivity.js";
 
@@ -60,6 +60,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "delete") {
+      if (portalIncidentLockdown()) return res.status(423).json({ error: "Deletion paused to preserve incident evidence." });
       if (authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
       const { id } = req.body;
       await Task.findByIdAndDelete(id);

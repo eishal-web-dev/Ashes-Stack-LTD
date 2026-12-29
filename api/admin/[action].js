@@ -6,11 +6,14 @@ import Ledger from "../../models/Ledger.js";
 import Settings from "../../models/Settings.js";
 import Task from "../../models/Task.js";
 import bcrypt from "bcryptjs";
-import { getUserFromReq, isPortalOwner, canAccessPortal } from "../../lib/auth.js";
+import { getUserFromReq, isPortalOwner, canAccessPortal, portalIncidentLockdown } from "../../lib/auth.js";
 import { generateDocPdf } from "../../lib/pdfTemplates.js";
 import { logActivity } from "../../lib/logActivity.js";
 import { sendMail, isMailConfigured } from "../../lib/mailer.js";
 import { notify } from "../../lib/notify.js";
+import { securityEvent, ownerAlert } from "../../lib/securityAudit.js";
+import { incidentExport } from "../../lib/incidentExport.js";
+import { ownerMfaHandler } from "../../lib/ownerMfa.js";
 
 const TITLES = {
   welcome: "Welcome Packet",
@@ -71,6 +74,7 @@ async function doUpdateRole(req, res, authUser) {
   user.sessionVersion = (user.sessionVersion || 0) + 1;
   await user.save();
   await logActivity(user._id, "role_changed", { from: prevRole, to: role }, authUser.id);
+  await ownerAlert("Administrative role changed", req, authUser.id);
   res.status(200).json({ id: user._id, name: user.name, email: user.email, role: user.role });
 }
 
@@ -86,6 +90,7 @@ async function doSetAccountDisabled(req, res, authUser) {
     user.sessionVersion = (user.sessionVersion || 0) + 1;
     await user.save();
     await logActivity(user._id, disabled ? "security_account_suspended" : "security_account_restored", {}, authUser.id);
+    await ownerAlert(disabled ? "Account suspended" : "Account restored", req, authUser.id);
   }
   return res.status(200).json({ id: user._id, disabledAt: user.disabledAt });
 }
@@ -141,19 +146,21 @@ async function doSendDocument(req, res, authUser) {
     attachments: [{ filename: `${doc.title.replace(/[^a-z0-9]/gi, "_")}.pdf`, content: Buffer.from(pdfBase64, "base64") }],
   });
 
-  res.status(201).json({ id: doc._id, title: doc.title, type: doc.type, createdAt: doc.createdAt, emailSent: emailResult.sent });
+  await securityEvent(req, "admin_document_created", authUser.id, "success");
+  await ownerAlert("Administrative document created", req, authUser.id);
   await logActivity(client._id, "document_sent", { type: doc.type, title: doc.title, emailSent: emailResult.sent }, authUser.id);
   await notify(client._id, { type: "document_sent", title: isOffer ? "New offer letter" : "New document", message: doc.title, link: client.role === "team" ? "/team" : "/portal" });
+  res.status(201).json({ id: doc._id, title: doc.title, type: doc.type, createdAt: doc.createdAt, emailSent: emailResult.sent });
 }
 
 async function doCreateUser(req, res, authUser) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const { name, email, password, role, company, project, source, dealValue } = req.body;
-  if (!name || !email || !password) {
+  if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string" || !name.trim() || !email.trim() || !password || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return res.status(400).json({ error: "Name, email and password are required." });
   }
-  if (password.length < 4) {
-    return res.status(400).json({ error: "Password must be at least 4 characters." });
+  if (password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
+    return res.status(400).json({ error: "Password must be at least 12 characters and at most 72 UTF-8 bytes." });
   }
   const cleanEmail = email.toLowerCase().trim();
   if (role === "admin" || isPortalOwner(cleanEmail)) return res.status(403).json({ error: "The administrator is managed by the owner configuration." });
@@ -177,14 +184,16 @@ async function doCreateUser(req, res, authUser) {
     subject: user.role === "admin" ? "Your ASHES admin account" : user.role === "team" ? "Your ASHES team account" : "Welcome to your ASHES Client Portal",
     html: `<p>Hi ${name},</p>
       <p>An account has been created for you${company ? ` at ${company}` : ""} on the ASHES ${user.role === "client" ? "client" : user.role} portal.</p>
-      <p><b>Login email:</b> ${cleanEmail}<br/><b>Temporary password:</b> ${password}</p>
+      <p><b>Login email:</b> ${cleanEmail}<br/>Contact your administrator securely for sign-in instructions.</p>
       <p><a href="https://ashes-stack.vercel.app/login">Log in here</a> — you can change your password anytime from your account settings.</p>
       <p>— ASHES</p>`,
   });
 
-  res.status(201).json({ id: user._id, name: user.name, email: user.email, role: user.role, emailSent: emailResult.sent });
+  await securityEvent(req, "admin_account_created", authUser.id, "success");
+  await ownerAlert("Administrative account created", req, authUser.id);
   await logActivity(user._id, "account_created", { via: "admin_panel", role: user.role, emailSent: emailResult.sent }, authUser.id);
   await notify(user._id, { type: "account_created", title: "Welcome to ASHES", message: "Your account is ready.", link: user.role === "admin" ? "/admin" : user.role === "team" ? "/team" : "/portal" });
+  res.status(201).json({ id: user._id, name: user.name, email: user.email, role: user.role, emailSent: emailResult.sent });
 }
 
 async function doUpdateClient(req, res, authUser) {
@@ -232,6 +241,8 @@ async function doLedgerAdd(req, res, authUser) {
 }
 
 async function doLedgerDelete(req, res) {
+  if (req.method !== "DELETE") return res.status(405).json({ error: "Method not allowed" });
+  if (portalIncidentLockdown()) return res.status(423).json({ error: "Deletion paused to preserve incident evidence." });
   const { id } = req.query;
   if (!id) return res.status(400).json({ error: "id is required" });
   await Ledger.findByIdAndDelete(id);
@@ -533,6 +544,7 @@ async function doUploadFile(req, res, authUser) {
   res.status(201).json({ id: doc._id, title: doc.title, type: doc.type, createdAt: doc.createdAt, emailSent: emailResult.sent });
   await logActivity(client._id, "document_sent", { type: "custom_file", title: doc.title, emailSent: emailResult.sent }, authUser.id);
   await notify(client._id, { type: "document_sent", title: "New file", message: doc.title, link: "/portal" });
+  res.status(201).json({ id: doc._id, title: doc.title, type: doc.type, createdAt: doc.createdAt, emailSent: emailResult.sent });
 }
 
 export default async function handler(req, res) {
@@ -543,6 +555,8 @@ export default async function handler(req, res) {
 
   const { action } = req.query;
   try {
+    if (action === "owner-mfa") return await ownerMfaHandler(req, res, authUser);
+    if (action === "incident-export") return await incidentExport(req, res);
     if (action === "clients") return await doClients(req, res);
     if (action === "team-list") return await doTeamList(req, res);
     if (action === "all-accounts") return await doAllAccounts(req, res);
@@ -564,6 +578,7 @@ export default async function handler(req, res) {
     if (action === "test-email") return await doTestEmail(req, res, authUser);
     return res.status(404).json({ error: "Unknown admin action" });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    console.error("Admin request failed");
+    res.status(500).json({ error: "Admin request failed" });
   }
 }

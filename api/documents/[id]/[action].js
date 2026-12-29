@@ -4,6 +4,7 @@ import { getUserFromReq } from "../../../lib/auth.js";
 import { logActivity } from "../../../lib/logActivity.js";
 
 async function doDownload(req, res, doc, authUser) {
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   if (authUser.role !== "admin" && doc.client.toString() !== authUser.id) {
     return res.status(403).json({ error: "Forbidden" });
   }
@@ -13,11 +14,13 @@ async function doDownload(req, res, doc, authUser) {
     await logActivity(doc.client, "document_downloaded", { type: doc.type, title: doc.title }, authUser.id);
   }
   const buffer = Buffer.from(doc.pdfBase64, "base64");
-  const mimeType = doc.mimeType || "application/pdf";
+  const isPdf = doc.mimeType === "application/pdf" && buffer.subarray(0, 5).toString() === "%PDF-";
+  const mimeType = isPdf ? "application/pdf" : "application/octet-stream";
   const fallbackExt = mimeType === "application/pdf" ? ".pdf" : "";
   const fileName = doc.fileName || `${doc.title.replace(/[^a-z0-9]/gi, "_")}${fallbackExt}`;
   res.setHeader("Content-Type", mimeType);
-  res.setHeader("Content-Disposition", `inline; filename="${fileName}"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Disposition", `${isPdf ? "inline" : "attachment"}; filename="${String(fileName).replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 160)}"`);
   res.status(200).send(buffer);
 }
 
@@ -41,6 +44,7 @@ async function doSign(req, res, doc, authUser) {
 async function doPayment(req, res, doc, authUser) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
+  if (typeof req.body?.paid !== "boolean") return res.status(400).json({ error: "Invalid payment status" });
   if (doc.type !== "invoice") return res.status(400).json({ error: "Only invoices have a payment status." });
 
   const { paid } = req.body;
@@ -67,6 +71,7 @@ export default async function handler(req, res) {
     if (action === "payment") return await doPayment(req, res, doc, authUser);
     return res.status(404).json({ error: "Unknown document action" });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    console.error("Document request failed");
+    res.status(500).json({ error: "Document request failed" });
   }
 }

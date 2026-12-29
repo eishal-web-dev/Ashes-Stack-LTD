@@ -8,8 +8,10 @@ declare global {
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
-export default function GoogleSignInButton({ onError }: { onError: (msg: string) => void }) {
+export default function GoogleSignInButton({ onError, mfaCode = "" }: { onError: (msg: string) => void; mfaCode?: string }) {
   const btnRef = useRef<HTMLDivElement>(null);
+  const codeRef = useRef(mfaCode);
+  codeRef.current = mfaCode;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -19,7 +21,7 @@ export default function GoogleSignInButton({ onError }: { onError: (msg: string)
       const res = await fetch('/api/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: response.credential }),
+        body: JSON.stringify({ idToken: response.credential, mfaCode: codeRef.current }),
       });
       const data = await res.json();
       if (!res.ok) {

@@ -4,6 +4,9 @@ import bcrypt from "bcryptjs";
 import { OAuth2Client } from "google-auth-library";
 import { signToken, setAuthCookie, clearAuthCookie, getUserFromReq, canAccessPortal, isPortalOwner, portalIncidentLockdown } from "../../lib/auth.js";
 import { logActivity } from "../../lib/logActivity.js";
+import { securityEvent, rateLimit, ownerAlert } from "../../lib/securityAudit.js";
+import { safeRequest } from "../../lib/securityPrimitives.js";
+import { verifyOwnerMfa } from "../../lib/ownerMfa.js";
 
 async function doSignup(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
@@ -13,8 +16,8 @@ async function doSignup(req, res) {
   if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string" || !name.trim() || !email.trim() || !password) {
     return res.status(400).json({ error: "Name, email and password are required." });
   }
-  if (password.length < 6) {
-    return res.status(400).json({ error: "Password must be at least 6 characters." });
+  if (password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
+    return res.status(400).json({ error: "Password must be at least 12 characters and at most 72 UTF-8 bytes." });
   }
   if (isPortalOwner(email)) return res.status(403).json({ error: "This account is reserved." });
   const existing = await User.findOne({ email: email.toLowerCase().trim() });
@@ -30,7 +33,9 @@ async function doSignup(req, res) {
   });
 
   if (!canAccessPortal(user)) return res.status(403).json({ error: "Portal access is currently restricted." });
-  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0 });
+  const mfa = user.role === "admin" ? await verifyOwnerMfa(user._id, req.body?.mfaCode) : { allowed:true, verified:false };
+  if (!mfa.allowed) { await securityEvent(req, "owner_mfa_denied", user._id, "denied"); return res.status(401).json({ error: "Authenticator or recovery code required (use a fresh code)." }); }
+  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0, mfaVerified: mfa.verified });
   setAuthCookie(res, token);
   res.status(201).json({ id: user._id, role: user.role, name: user.name, email: user.email });
   await logActivity(user._id, "account_created", { via: "signup", role: user.role });
@@ -42,14 +47,19 @@ async function doLogin(req, res) {
   const { email, password } = req.body || {};
   if (typeof email !== "string" || typeof password !== "string") return res.status(401).json({ error: "Invalid email or password." });
   const user = await User.findOne({ email: (email || "").toLowerCase().trim() });
-  if (!user) return res.status(401).json({ error: "Invalid email or password." });
+  if (!user) { await securityEvent(req, "portal_login_failed", undefined, "denied"); return res.status(401).json({ error: "Invalid email or password." }); }
+  if (Buffer.byteLength(password, "utf8") > 72) return res.status(401).json({ error: "Invalid email or password." });
   const match = await bcrypt.compare(password, user.password);
-  if (!match) return res.status(401).json({ error: "Invalid email or password." });
+  if (!match) { await securityEvent(req, "portal_login_failed", user._id, "denied"); return res.status(401).json({ error: "Invalid email or password." }); }
 
   if (!canAccessPortal(user)) return res.status(403).json({ error: "Portal access is currently restricted." });
-  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0 });
+  const mfa = user.role === "admin" ? await verifyOwnerMfa(user._id, req.body?.mfaCode) : { allowed:true, verified:false };
+  if (!mfa.allowed) { await securityEvent(req, "owner_mfa_denied", user._id, "denied"); return res.status(401).json({ error: "Authenticator or recovery code required (use a fresh code)." }); }
+  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0, mfaVerified: mfa.verified });
   setAuthCookie(res, token);
   await logActivity(user._id, "portal_login", { role: user.role }, user._id);
+  await securityEvent(req, user.role === "admin" ? "owner_login" : "portal_login", user._id, "success");
+  if (user.role === "admin") await ownerAlert("Administrator login", req, user._id);
   res.status(200).json({ id: user._id, role: user.role, name: user.name, email: user.email });
 }
 
@@ -62,13 +72,14 @@ async function doGoogle(req, res) {
   }
   await dbConnect();
   const { idToken } = req.body || {};
-  if (!idToken) return res.status(400).json({ error: "Missing Google credential." });
+  if (typeof idToken !== "string" || !idToken || idToken.length > 12000) return res.status(400).json({ error: "Invalid Google credential." });
 
   let payload;
   try {
     const ticket = await googleClient.verifyIdToken({ idToken, audience: process.env.GOOGLE_CLIENT_ID });
     payload = ticket.getPayload();
   } catch (e) {
+    await securityEvent(req, "portal_google_login_failed", undefined, "denied");
     return res.status(401).json({ error: "Could not verify Google account." });
   }
   if (!payload?.email || payload.email_verified !== true) return res.status(401).json({ error: "Verified Google email required." });
@@ -81,13 +92,18 @@ async function doGoogle(req, res) {
   }
 
   if (!canAccessPortal(user)) return res.status(403).json({ error: "Portal access is currently restricted." });
-  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0 });
+  const mfa = user.role === "admin" ? await verifyOwnerMfa(user._id, req.body?.mfaCode) : { allowed:true, verified:false };
+  if (!mfa.allowed) { await securityEvent(req, "owner_mfa_denied", user._id, "denied"); return res.status(401).json({ error: "Authenticator or recovery code required (use a fresh code)." }); }
+  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0, mfaVerified: mfa.verified });
   setAuthCookie(res, token);
   await logActivity(user._id, "portal_login", { role: user.role }, user._id);
+  await securityEvent(req, user.role === "admin" ? "owner_login" : "portal_login", user._id, "success");
+  if (user.role === "admin") await ownerAlert("Administrator login", req, user._id);
   res.status(200).json({ id: user._id, role: user.role, name: user.name, email: user.email });
 }
 
 function doLogout(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   clearAuthCookie(res);
   res.status(200).json({ ok: true });
 }
@@ -102,6 +118,8 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   const { action } = req.query;
   try {
+    if (!safeRequest(req)) return res.status(403).json({ error: "Cross-origin request denied" });
+    if (["signup", "login", "google"].includes(action) && req.method === "POST" && !await rateLimit(req, res, "portal-auth", 15)) return;
     if (action === "signup") return await doSignup(req, res);
     if (action === "login") return await doLogin(req, res);
     if (action === "google") return await doGoogle(req, res);
@@ -109,6 +127,7 @@ export default async function handler(req, res) {
     if (action === "me") return await doMe(req, res);
     return res.status(404).json({ error: "Unknown auth action" });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    console.error("Portal auth request failed");
+    res.status(500).json({ error: "Authentication request failed" });
   }
 }

@@ -238,6 +238,7 @@ export default function AdminTeam() {
 
       <div className="portal-card">
         <h2 className="portal-h2">Recent security activity</h2>
+        <p><a className="pill-btn tiny" href="/api/admin/incident-export" download>Export incident evidence (confidential JSON)</a></p>
         <p className="portal-sub">Review account creation, role changes, document activity and other recent logged actions. An absent actor does not identify a person.</p>
         <div className="portal-table-wrap">
           <table className="portal-table admin-team-table">

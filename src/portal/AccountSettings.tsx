@@ -58,7 +58,7 @@ export default function AccountSettings({ profile, onUpdated }: { profile: Profi
           </div>
           <div className="portal-field">
             <label>New password</label>
-            <input type="password" placeholder="Leave blank to keep current password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            <input type="password" placeholder="12+ characters; leave blank to keep current password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </div>
         </div>
         <button className="pill-btn solid" disabled={saving}>{saving ? 'Saving…' : 'Save account changes'}</button>

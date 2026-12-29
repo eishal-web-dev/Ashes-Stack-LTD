@@ -3,6 +3,7 @@ import User from "../../models/User.js";
 import bcrypt from "bcryptjs";
 import { getUserFromReq, isPortalOwner } from "../../lib/auth.js";
 import { logActivity } from "../../lib/logActivity.js";
+import { securityEvent, ownerAlert } from "../../lib/securityAudit.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -27,6 +28,7 @@ export default async function handler(req, res) {
     if (notes !== undefined) user.notes = notes;
     if (name) user.name = name;
 
+    if (email && (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) return res.status(400).json({ error: "Invalid email." });
     if (email && email.toLowerCase().trim() !== user.email) {
       const cleanEmail = email.toLowerCase().trim();
       if (user.role === "admin" || isPortalOwner(cleanEmail)) return res.status(403).json({ error: "The designated administrator email cannot be changed here." });
@@ -36,10 +38,10 @@ export default async function handler(req, res) {
     }
 
     if (newPassword) {
-      if (!currentPassword) return res.status(400).json({ error: "Enter your current password to set a new one." });
+      if (typeof currentPassword !== "string" || !currentPassword) return res.status(400).json({ error: "Enter your current password to set a new one." });
       const match = await bcrypt.compare(currentPassword, user.password);
       if (!match) return res.status(401).json({ error: "Current password is incorrect." });
-      if (newPassword.length < 4) return res.status(400).json({ error: "New password must be at least 4 characters." });
+      if (typeof newPassword !== "string" || newPassword.length < 12 || Buffer.byteLength(newPassword, "utf8") > 72) return res.status(400).json({ error: "New password must be at least 12 characters and at most 72 UTF-8 bytes." });
       user.password = await bcrypt.hash(newPassword, 10);
       user.sessionVersion = (user.sessionVersion || 0) + 1;
     }
@@ -48,6 +50,7 @@ export default async function handler(req, res) {
     const clean = user.toObject();
     delete clean.password;
     await logActivity(user._id, "profile_updated", { passwordChanged: !!newPassword }, authUser.id);
+    if (newPassword && authUser.role === "admin") { await securityEvent(req, "owner_password_changed", authUser.id, "success"); await ownerAlert("Administrator password changed", req, authUser.id); }
     return res.status(200).json(clean);
   }
 

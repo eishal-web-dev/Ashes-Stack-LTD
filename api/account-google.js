@@ -22,7 +22,7 @@ const CONNECT_CALLBACK = "https://ashes-connect-app-ash-d0707d97.vercel.app/auth
 const ROBOLAB_CALLBACK = "https://robotsimulation.vercel.app/auth/ashes/callback";
 const ASSETS_CALLBACK = "https://ashes-assets.vercel.app/ashes-callback";
 const ROBOLAB_ORIGIN = "https://robotsimulation.vercel.app";
-const SSO_ROOT_SECRET = process.env.WORKOS_JWT_SECRET || `${process.env.JWT_SECRET || "dev-secret-change-me"}:ashes-work-os`;
+import { getWorkOSSigningSecret } from "../lib/signingSecrets.js";
 
 function allowedReturnUrl(value) {
   return [SAYIT_CALLBACK, CONNECT_CALLBACK, ROBOLAB_CALLBACK, ASSETS_CALLBACK].includes(value) ? value : "";
@@ -30,7 +30,7 @@ function allowedReturnUrl(value) {
 
 function robolabPassword(userId) {
   const digest = crypto
-    .createHmac("sha256", SSO_ROOT_SECRET)
+    .createHmac("sha256", getWorkOSSigningSecret())
     .update(`robolab:${String(userId)}`)
     .digest("base64url");
   return `Rl!${digest}`;
@@ -145,7 +145,7 @@ async function handleSsoIssue(req, res) {
   const returnUrl = allowedReturnUrl(String(req.query?.return || ""));
   if (!returnUrl) return res.status(400).json({ error: "Invalid return URL" });
 
-  const session = getWorkOSUserFromReq(req) || getUserFromReq(req);
+  const session = getWorkOSUserFromReq(req) || await getUserFromReq(req);
   if (!session) {
     const next = `/api/account-google?sso=issue&return=${encodeURIComponent(returnUrl)}`;
     return res.redirect(302, `/login?next=${encodeURIComponent(next)}`);

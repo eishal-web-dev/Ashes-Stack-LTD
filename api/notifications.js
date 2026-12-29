@@ -356,7 +356,7 @@ export default async function handler(req, res) {
   const billingAction = String(req.query?.billing || "");
   if (billingAction) return handleBrainBilling(req, res, billingAction);
 
-  const authUser = getUserFromReq(req);
+  const authUser = await getUserFromReq(req);
   if (!authUser) return res.status(401).json({ error: "Not authenticated" });
   await dbConnect();
 

@@ -3,7 +3,8 @@ import DocRecord from "../../models/DocRecord.js";
 import { getUserFromReq } from "../../lib/auth.js";
 
 export default async function handler(req, res) {
-  const authUser = getUserFromReq(req);
+  res.setHeader("Cache-Control", "private, no-store");
+  const authUser = await getUserFromReq(req);
   if (!authUser) return res.status(401).json({ error: "Not authenticated" });
   await dbConnect();
 

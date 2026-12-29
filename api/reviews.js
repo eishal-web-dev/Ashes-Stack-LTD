@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    const authUser = getUserFromReq(req);
+    const authUser = await getUserFromReq(req);
     if (!authUser || authUser.role !== "client") {
       return res.status(403).json({ error: "Only clients can leave a review." });
     }
@@ -40,7 +40,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
-    const authUser = getUserFromReq(req);
+    const authUser = await getUserFromReq(req);
     if (!authUser || authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
     const { id } = req.query;
     if (!id) return res.status(400).json({ error: "id is required" });

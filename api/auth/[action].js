@@ -8,8 +8,8 @@ import { logActivity } from "../../lib/logActivity.js";
 async function doSignup(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   await dbConnect();
-  const { name, email, password } = req.body;
-  if (!name || !email || !password) {
+  const { name, email, password } = req.body || {};
+  if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string" || !name.trim() || !email.trim() || !password) {
     return res.status(400).json({ error: "Name, email and password are required." });
   }
   if (password.length < 6) {
@@ -19,17 +19,12 @@ async function doSignup(req, res) {
   if (existing) return res.status(409).json({ error: "An account with this email already exists." });
 
   const hashed = await bcrypt.hash(password, 10);
-  const isFirstUser = (await User.countDocuments({})) === 0;
-  const adminEmails = (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  const isDesignatedAdmin = adminEmails.includes(email.toLowerCase().trim());
+  // Public signup can never grant administrator access.
   const user = await User.create({
     name,
     email: email.toLowerCase().trim(),
     password: hashed,
-    role: isFirstUser || isDesignatedAdmin ? "admin" : "client",
+    role: "client",
   });
 
   const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email });
@@ -41,7 +36,8 @@ async function doSignup(req, res) {
 async function doLogin(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   await dbConnect();
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+  if (typeof email !== "string" || typeof password !== "string") return res.status(401).json({ error: "Invalid email or password." });
   const user = await User.findOne({ email: (email || "").toLowerCase().trim() });
   if (!user) return res.status(401).json({ error: "Invalid email or password." });
   const match = await bcrypt.compare(password, user.password);
@@ -49,6 +45,7 @@ async function doLogin(req, res) {
 
   const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email });
   setAuthCookie(res, token);
+  await logActivity(user._id, "portal_login", { role: user.role }, user._id);
   res.status(200).json({ id: user._id, role: user.role, name: user.name, email: user.email });
 }
 
@@ -60,7 +57,7 @@ async function doGoogle(req, res) {
     return res.status(500).json({ error: "Google Sign-In isn't configured yet (GOOGLE_CLIENT_ID missing)." });
   }
   await dbConnect();
-  const { idToken } = req.body;
+  const { idToken } = req.body || {};
   if (!idToken) return res.status(400).json({ error: "Missing Google credential." });
 
   let payload;
@@ -70,7 +67,7 @@ async function doGoogle(req, res) {
   } catch (e) {
     return res.status(401).json({ error: "Could not verify Google account." });
   }
-  if (!payload?.email) return res.status(401).json({ error: "Google account has no email." });
+  if (!payload?.email || payload.email_verified !== true) return res.status(401).json({ error: "Verified Google email required." });
 
   const user = await User.findOne({ email: payload.email.toLowerCase().trim() });
   if (!user) {
@@ -81,6 +78,7 @@ async function doGoogle(req, res) {
 
   const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email });
   setAuthCookie(res, token);
+  await logActivity(user._id, "portal_login", { role: user.role }, user._id);
   res.status(200).json({ id: user._id, role: user.role, name: user.name, email: user.email });
 }
 
@@ -89,20 +87,21 @@ function doLogout(req, res) {
   res.status(200).json({ ok: true });
 }
 
-function doMe(req, res) {
-  const user = getUserFromReq(req);
+async function doMe(req, res) {
+  const user = await getUserFromReq(req);
   if (!user) return res.status(401).json({ error: "Not authenticated" });
   res.status(200).json(user);
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
   const { action } = req.query;
   try {
     if (action === "signup") return await doSignup(req, res);
     if (action === "login") return await doLogin(req, res);
     if (action === "google") return await doGoogle(req, res);
     if (action === "logout") return doLogout(req, res);
-    if (action === "me") return doMe(req, res);
+    if (action === "me") return await doMe(req, res);
     return res.status(404).json({ error: "Unknown auth action" });
   } catch (e) {
     res.status(500).json({ error: e.message });

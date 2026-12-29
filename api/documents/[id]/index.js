@@ -4,7 +4,8 @@ import { getUserFromReq } from "../../../lib/auth.js";
 import { logActivity } from "../../../lib/logActivity.js";
 
 export default async function handler(req, res) {
-  const authUser = getUserFromReq(req);
+  res.setHeader("Cache-Control", "private, no-store");
+  const authUser = await getUserFromReq(req);
   if (!authUser || authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
   await dbConnect();
 

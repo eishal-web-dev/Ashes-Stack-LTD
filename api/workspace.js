@@ -96,7 +96,7 @@ async function handlePublicAnalytics(req, res) {
 }
 
 async function handleAdminAnalytics(req, res) {
-  const admin = getUserFromReq(req);
+  const admin = await getUserFromReq(req);
   if (!admin || admin.role !== "admin") return res.status(403).json({ error: "Admin only" });
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
 
@@ -226,7 +226,7 @@ async function handleAdminAnalytics(req, res) {
 }
 
 async function claimLegacyProjects(req, brainUser) {
-  const legacy = getUserFromReq(req);
+  const legacy = await getUserFromReq(req);
   if (!legacy?.id || !legacy?.email) return 0;
   if (String(legacy.email).toLowerCase() !== String(brainUser.email).toLowerCase()) return 0;
 

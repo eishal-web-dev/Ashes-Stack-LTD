@@ -52,7 +52,7 @@ async function doTeamList(req, res) {
 }
 
 async function doAllAccounts(req, res) {
-  const users = await User.find({}).select("-password").sort({ createdAt: -1 });
+  const users = await User.find({}).select("name email role").sort({ createdAt: -1 });
   res.status(200).json(users);
 }
 
@@ -517,7 +517,8 @@ async function doUploadFile(req, res, authUser) {
 }
 
 export default async function handler(req, res) {
-  const authUser = getUserFromReq(req);
+  res.setHeader("Cache-Control", "private, no-store");
+  const authUser = await getUserFromReq(req);
   if (!authUser || authUser.role !== "admin") return res.status(403).json({ error: "Admin only" });
   await dbConnect();
 

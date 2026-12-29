@@ -103,7 +103,6 @@ export default function AdminHome() {
                 <label>Role</label>
                 <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   <option value="client">Client</option>
-                  <option value="admin">Admin (full access)</option>
                   <option value="team">Team member (only sees their own tasks)</option>
                 </select>
               </div>

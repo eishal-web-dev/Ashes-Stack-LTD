@@ -9,7 +9,8 @@ import './admin-team-responsive.css';
 type TeamMember = { _id: string; name: string; email: string; taskCounts: { todo: number; in_progress: number; done: number } };
 type TaskRow = { _id: string; title: string; status: string; assignedTo: { _id: string; name: string }; createdAt: string };
 type ClientRow = { _id: string; name: string; company?: string };
-type AccountRow = { _id: string; name: string; email: string; role: string };
+type AccountRow = { _id: string; name: string; email: string; role: string; createdAt?: string; disabledAt?: string | null; accessAllowed?: boolean };
+type AuditRow = { _id: string; action: string; client?: string; actor?: { name?: string; role?: string } | null; createdAt: string; meta?: { title?: string; role?: string } };
 type DocRow = { _id: string; title: string; type: string; status: string; createdAt: string };
 
 const OFFER_CONFIG = DOC_TYPES.find((d) => d.type === 'offer_letter')!;
@@ -40,6 +41,7 @@ export default function AdminTeam() {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
+  const [audit, setAudit] = useState<AuditRow[]>([]);
   const [roleMessage, setRoleMessage] = useState('');
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -89,13 +91,15 @@ export default function AdminTeam() {
       fetchArray<TaskRow>('/api/tasks', 'Tasks'),
       fetchArray<ClientRow>('/api/admin/clients', 'Clients'),
       fetchArray<AccountRow>('/api/admin/all-accounts', 'Accounts'),
+      fetchArray<AuditRow>('/api/admin/activity', 'Security activity'),
     ]);
 
-    const [teamResult, tasksResult, clientsResult, accountsResult] = requests;
+    const [teamResult, tasksResult, clientsResult, accountsResult, auditResult] = requests;
     if (teamResult.status === 'fulfilled') setTeam(teamResult.value);
     if (tasksResult.status === 'fulfilled') setTasks(tasksResult.value);
     if (clientsResult.status === 'fulfilled') setClients(clientsResult.value);
     if (accountsResult.status === 'fulfilled') setAccounts(accountsResult.value);
+    if (auditResult.status === 'fulfilled') setAudit(auditResult.value);
 
     const failures = requests
       .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
@@ -119,6 +123,17 @@ export default function AdminTeam() {
       loadAll();
     }
     setTimeout(() => setRoleMessage(''), 4000);
+  }
+
+  async function setAccountDisabled(account: AccountRow, disabled: boolean) {
+    if (!window.confirm(disabled ? 'Suspend this account and invalidate its sessions? Records will be preserved.' : 'Restore this account access?')) return;
+    setRoleMessage('');
+    try {
+      const res = await fetch('/api/admin/set-account-disabled', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: account._id, disabled }) });
+      const data = await res.json();
+      if (!res.ok) setRoleMessage('Error: ' + (data.error || 'Request failed'));
+      else { setRoleMessage(disabled ? 'Account suspended; records preserved.' : 'Account restored.'); await loadAll(); }
+    } catch { setRoleMessage('Error: Could not update account.'); }
   }
 
   useEffect(() => {
@@ -189,31 +204,55 @@ export default function AdminTeam() {
 
       <div className="portal-card">
         <h2 className="portal-h2">All accounts</h2>
-        <p className="portal-sub" style={{ marginTop: -2 }}>Every account, whatever its role — change someone's access level here.</p>
+        <p className="portal-sub" style={{ marginTop: -2 }}>Review account creation dates and suspend unauthorized accounts without deleting records. Only the designated owner has admin access.</p>
         <div className="portal-table-wrap">
           <table className="portal-table admin-team-table">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Created</th><th>Access</th><th>Action</th></tr></thead>
             <tbody>
               {accounts.map((a) => (
                 <tr key={a._id}>
                   <td>{a.name}</td>
                   <td>{a.email}</td>
                   <td><span className="portal-badge sent" style={{ textTransform: 'capitalize' }}>{a.role}</span></td>
+                  <td>{a.createdAt ? new Date(a.createdAt).toLocaleString() : 'Unknown'}</td>
+                  <td>{a.disabledAt ? 'Suspended' : a.role === 'admin' && a._id !== user?.id ? 'Admin blocked' : a.accessAllowed === false ? 'Review hold' : 'Active'}</td>
                   <td>
+                    {a._id !== user?.id && <button type="button" className="pill-btn tiny" onClick={() => setAccountDisabled(a, !a.disabledAt)}>{a.disabledAt ? 'Restore' : 'Suspend'}</button>}
                     <select
                       value={a.role}
+                      disabled={a._id === user?.id || !!a.disabledAt}
                       onChange={(e) => changeRole(a._id, e.target.value)}
                       style={{ padding: '6px 10px', borderRadius: 8, background: '#0a0a0b', border: '1px solid rgba(214,209,198,.2)', color: '#eceae4', fontSize: '.7rem' }}
                     >
                       <option value="client">Client</option>
                       <option value="team">Team member</option>
-                      <option value="admin">Admin (full access)</option>
+                      {a.role === 'admin' && <option value="admin" disabled>Admin (owner only)</option>}
                     </select>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="portal-card">
+        <h2 className="portal-h2">Recent security activity</h2>
+        <p className="portal-sub">Review account creation, role changes, document activity and other recent logged actions. An absent actor does not identify a person.</p>
+        <div className="portal-table-wrap">
+          <table className="portal-table admin-team-table">
+            <thead><tr><th>Time</th><th>Activity</th><th>Account</th><th>Actor</th><th>Details</th></tr></thead>
+            <tbody>{audit.filter(event => /account|role|document|portal_login|profile_updated/.test(event.action)).slice(0, 50).map(event => (
+              <tr key={event._id}>
+                <td>{new Date(event.createdAt).toLocaleString()}</td>
+                <td>{event.action.replace(/_/g, ' ')}</td>
+                <td>{accounts.find(account => account._id === event.client)?.name || 'Unknown account'}</td>
+                <td>{event.actor?.name || 'Unresolved'}</td>
+                <td>{event.meta?.title || event.meta?.role || '—'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {audit.length === 0 && <p className="portal-sub">No recent application activity returned.</p>}
         </div>
       </div>
 

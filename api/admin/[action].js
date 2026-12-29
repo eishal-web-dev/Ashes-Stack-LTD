@@ -6,7 +6,7 @@ import Ledger from "../../models/Ledger.js";
 import Settings from "../../models/Settings.js";
 import Task from "../../models/Task.js";
 import bcrypt from "bcryptjs";
-import { getUserFromReq } from "../../lib/auth.js";
+import { getUserFromReq, isPortalOwner, canAccessPortal } from "../../lib/auth.js";
 import { generateDocPdf } from "../../lib/pdfTemplates.js";
 import { logActivity } from "../../lib/logActivity.js";
 import { sendMail, isMailConfigured } from "../../lib/mailer.js";
@@ -52,24 +52,42 @@ async function doTeamList(req, res) {
 }
 
 async function doAllAccounts(req, res) {
-  const users = await User.find({}).select("name email role").sort({ createdAt: -1 });
-  res.status(200).json(users);
+  const users = await User.find({}).select("name email role createdAt updatedAt disabledAt").sort({ createdAt: -1 }).lean();
+  res.status(200).json(users.map(user => ({ ...user, accessAllowed: canAccessPortal(user) })));
 }
 
 async function doUpdateRole(req, res, authUser) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const { userId, role } = req.body;
-  if (!["admin", "team", "client"].includes(role)) return res.status(400).json({ error: "Invalid role" });
+  if (!["team", "client"].includes(role)) return res.status(400).json({ error: "Only the designated owner can be an administrator." });
   if (userId === authUser.id) return res.status(400).json({ error: "You can't change your own role." });
 
   const user = await User.findById(userId);
   if (!user) return res.status(404).json({ error: "Account not found" });
 
+  if (isPortalOwner(user.email)) return res.status(403).json({ error: "The owner role cannot be changed." });
   const prevRole = user.role;
   user.role = role;
+  user.sessionVersion = (user.sessionVersion || 0) + 1;
   await user.save();
   await logActivity(user._id, "role_changed", { from: prevRole, to: role }, authUser.id);
   res.status(200).json({ id: user._id, name: user.name, email: user.email, role: user.role });
+}
+
+async function doSetAccountDisabled(req, res, authUser) {
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  const { userId, disabled } = req.body || {};
+  if (typeof userId !== "string" || !/^[a-f0-9]{24}$/i.test(userId) || typeof disabled !== "boolean") return res.status(400).json({ error: "Invalid account suspension request." });
+  const user = await User.findById(userId);
+  if (!user) return res.status(404).json({ error: "Account not found" });
+  if (String(user._id) === authUser.id || isPortalOwner(user.email)) return res.status(403).json({ error: "The designated owner cannot be suspended." });
+  if (disabled || user.disabledAt) {
+    user.disabledAt = disabled ? (user.disabledAt || new Date()) : null;
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
+    await user.save();
+    await logActivity(user._id, disabled ? "security_account_suspended" : "security_account_restored", {}, authUser.id);
+  }
+  return res.status(200).json({ id: user._id, disabledAt: user.disabledAt });
 }
 
 async function doSendDocument(req, res, authUser) {
@@ -138,6 +156,7 @@ async function doCreateUser(req, res, authUser) {
     return res.status(400).json({ error: "Password must be at least 4 characters." });
   }
   const cleanEmail = email.toLowerCase().trim();
+  if (role === "admin" || isPortalOwner(cleanEmail)) return res.status(403).json({ error: "The administrator is managed by the owner configuration." });
   const existing = await User.findOne({ email: cleanEmail });
   if (existing) return res.status(409).json({ error: "An account with this email already exists." });
 
@@ -146,7 +165,7 @@ async function doCreateUser(req, res, authUser) {
     name,
     email: cleanEmail,
     password: hashed,
-    role: ["admin", "team"].includes(role) ? role : "client",
+    role: role === "team" ? "team" : "client",
     company: company || undefined,
     project: project || undefined,
     source: source || "other",
@@ -528,6 +547,7 @@ export default async function handler(req, res) {
     if (action === "team-list") return await doTeamList(req, res);
     if (action === "all-accounts") return await doAllAccounts(req, res);
     if (action === "update-role") return await doUpdateRole(req, res, authUser);
+    if (action === "set-account-disabled") return await doSetAccountDisabled(req, res, authUser);
     if (action === "send-document") return await doSendDocument(req, res, authUser);
     if (action === "create-user") return await doCreateUser(req, res, authUser);
     if (action === "activity") return await doActivity(req, res);

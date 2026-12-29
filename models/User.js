@@ -6,6 +6,8 @@ const UserSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true },
     role: { type: String, enum: ["client", "admin", "team"], default: "client" },
+    disabledAt: { type: Date, default: null },
+    sessionVersion: { type: Number, default: 0 },
 
     // Basic client profile data
     age: { type: Number },

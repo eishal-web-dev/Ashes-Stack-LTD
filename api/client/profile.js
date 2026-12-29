@@ -1,7 +1,7 @@
 import { dbConnect } from "../../lib/mongodb.js";
 import User from "../../models/User.js";
 import bcrypt from "bcryptjs";
-import { getUserFromReq } from "../../lib/auth.js";
+import { getUserFromReq, isPortalOwner } from "../../lib/auth.js";
 import { logActivity } from "../../lib/logActivity.js";
 
 export default async function handler(req, res) {
@@ -29,6 +29,7 @@ export default async function handler(req, res) {
 
     if (email && email.toLowerCase().trim() !== user.email) {
       const cleanEmail = email.toLowerCase().trim();
+      if (user.role === "admin" || isPortalOwner(cleanEmail)) return res.status(403).json({ error: "The designated administrator email cannot be changed here." });
       const existing = await User.findOne({ email: cleanEmail, _id: { $ne: user._id } });
       if (existing) return res.status(409).json({ error: "That email is already in use." });
       user.email = cleanEmail;
@@ -40,6 +41,7 @@ export default async function handler(req, res) {
       if (!match) return res.status(401).json({ error: "Current password is incorrect." });
       if (newPassword.length < 4) return res.status(400).json({ error: "New password must be at least 4 characters." });
       user.password = await bcrypt.hash(newPassword, 10);
+      user.sessionVersion = (user.sessionVersion || 0) + 1;
     }
 
     await user.save();

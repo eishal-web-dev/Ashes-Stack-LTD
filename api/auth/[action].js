@@ -2,11 +2,12 @@ import { dbConnect } from "../../lib/mongodb.js";
 import User from "../../models/User.js";
 import bcrypt from "bcryptjs";
 import { OAuth2Client } from "google-auth-library";
-import { signToken, setAuthCookie, clearAuthCookie, getUserFromReq } from "../../lib/auth.js";
+import { signToken, setAuthCookie, clearAuthCookie, getUserFromReq, canAccessPortal, isPortalOwner, portalIncidentLockdown } from "../../lib/auth.js";
 import { logActivity } from "../../lib/logActivity.js";
 
 async function doSignup(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (portalIncidentLockdown()) return res.status(503).json({ error: "Portal registration is temporarily paused for security review." });
   await dbConnect();
   const { name, email, password } = req.body || {};
   if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string" || !name.trim() || !email.trim() || !password) {
@@ -15,6 +16,7 @@ async function doSignup(req, res) {
   if (password.length < 6) {
     return res.status(400).json({ error: "Password must be at least 6 characters." });
   }
+  if (isPortalOwner(email)) return res.status(403).json({ error: "This account is reserved." });
   const existing = await User.findOne({ email: email.toLowerCase().trim() });
   if (existing) return res.status(409).json({ error: "An account with this email already exists." });
 
@@ -27,7 +29,8 @@ async function doSignup(req, res) {
     role: "client",
   });
 
-  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email });
+  if (!canAccessPortal(user)) return res.status(403).json({ error: "Portal access is currently restricted." });
+  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0 });
   setAuthCookie(res, token);
   res.status(201).json({ id: user._id, role: user.role, name: user.name, email: user.email });
   await logActivity(user._id, "account_created", { via: "signup", role: user.role });
@@ -43,7 +46,8 @@ async function doLogin(req, res) {
   const match = await bcrypt.compare(password, user.password);
   if (!match) return res.status(401).json({ error: "Invalid email or password." });
 
-  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email });
+  if (!canAccessPortal(user)) return res.status(403).json({ error: "Portal access is currently restricted." });
+  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0 });
   setAuthCookie(res, token);
   await logActivity(user._id, "portal_login", { role: user.role }, user._id);
   res.status(200).json({ id: user._id, role: user.role, name: user.name, email: user.email });
@@ -76,7 +80,8 @@ async function doGoogle(req, res) {
     });
   }
 
-  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email });
+  if (!canAccessPortal(user)) return res.status(403).json({ error: "Portal access is currently restricted." });
+  const token = signToken({ id: user._id.toString(), role: user.role, name: user.name, email: user.email, sessionVersion: user.sessionVersion || 0 });
   setAuthCookie(res, token);
   await logActivity(user._id, "portal_login", { role: user.role }, user._id);
   res.status(200).json({ id: user._id, role: user.role, name: user.name, email: user.email });

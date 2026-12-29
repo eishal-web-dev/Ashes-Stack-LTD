@@ -25,6 +25,9 @@ export default function AdminLayout({ user, children }: { user: Me | null; child
 
   return (
     <div className="admin-shell">
+      <div className="admin-notifications">
+        <NotificationBell />
+      </div>
       <aside className="admin-sidebar">
         <div className="admin-sidebar-brand"><img src="/ashes-logo-transparent.webp" alt="ASHES" /></div>
         <nav className="admin-sidebar-nav">
@@ -41,9 +44,6 @@ export default function AdminLayout({ user, children }: { user: Me | null; child
           ))}
         </nav>
         <div className="admin-sidebar-footer">
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '0 0 14px' }}>
-            <NotificationBell />
-          </div>
           <div className="admin-sidebar-user">
             <div className="admin-sidebar-avatar">{(user?.name || '?').charAt(0).toUpperCase()}</div>
             <div>

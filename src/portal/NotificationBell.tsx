@@ -106,9 +106,19 @@ export default function NotificationBell() {
     function onClickOutside(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
     }
+    function onEscape(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || !open) return;
+      setOpen(false);
+      wrapRef.current?.querySelector('button')?.focus();
+    }
+    if (!open) return;
     document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
-  }, []);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, [open]);
 
   async function enableDeviceAlerts() {
     if (!('Notification' in window)) {
@@ -178,7 +188,7 @@ export default function NotificationBell() {
     <div ref={wrapRef} style={{ position: 'relative' }}>
       <button
         onClick={() => { setOpen((v) => !v); setDeviceAlerts(readDeviceAlertState()); }}
-        aria-label="Notifications"
+        type="button" aria-label="Notifications" aria-expanded={open}
         style={{
           position: 'relative', background: 'transparent', border: '1px solid rgba(255,255,255,.14)',
           borderRadius: 999, width: 34, height: 34, display: 'grid', placeItems: 'center', cursor: 'pointer',
@@ -198,8 +208,8 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div style={{
-          position: 'absolute', top: 42, right: 0, width: 'min(320px, calc(100vw - 28px))', maxHeight: 440, overflowY: 'auto',
+        <div className="notification-popover" style={{
+          position: 'absolute', top: 42, right: 0, width: 'var(--bell-width, min(320px, calc(100vw - 28px)))', maxHeight: 'var(--bell-height, 440px)', overflowY: 'auto',
           background: '#0c0c0e', border: '1px solid rgba(214,209,198,.18)', borderRadius: 14,
           boxShadow: '0 20px 50px rgba(0,0,0,.5)', zIndex: 50,
         }}>

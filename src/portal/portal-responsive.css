@@ -341,9 +341,6 @@ body,
     padding: 0;
   }
 
-  .admin-sidebar-footer > div:first-child {
-    padding: 0 !important;
-  }
 
   .admin-sidebar-user {
     display: none;
@@ -496,4 +493,52 @@ body,
     min-width: 58px;
     font-size: .52rem;
   }
+}
+
+/* Anchor outside the scrolling navigation and the main content's clipping area. */
+.admin-shell {
+  --bell-top: max(14px, env(safe-area-inset-top, 0px));
+  --bell-edge: max(16px, env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
+}
+.admin-notifications {
+  position: fixed;
+  z-index: 75;
+  top: var(--bell-top);
+  right: var(--bell-edge);
+  --bell-width: min(320px, calc(100vw - 2 * var(--bell-edge)));
+  --bell-height: min(440px, calc(100vh - var(--bell-top) - 64px));
+}
+@supports (height: 100dvh) {
+  .admin-notifications {
+    --bell-height: min(440px, calc(100dvh - var(--bell-top) - 64px - env(safe-area-inset-bottom, 0px)));
+  }
+}
+.admin-notifications button[aria-expanded] {
+  background: #111114 !important;
+  width: 44px !important;
+  height: 44px !important;
+}
+.admin-notifications button[aria-expanded="true"] {
+  border-color: #ff62c7 !important;
+  color: #ff62c7 !important;
+}
+.admin-notifications .notification-popover {
+  top: 52px !important;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+@media (min-width: 961px) {
+  .admin-shell .admin-main { padding-top: calc(var(--bell-top) + 58px); }
+}
+@media (max-width: 960px) {
+  .admin-shell .admin-sidebar {
+    padding-right: calc(var(--bell-edge) + 56px);
+    padding-top: var(--bell-top);
+    min-height: calc(var(--bell-top) + 56px);
+  }
+}
+@media (max-width: 720px) {
+  .admin-shell .admin-sidebar { padding-right: var(--bell-edge); }
+  .admin-shell .admin-sidebar-footer { margin-right: 56px; min-height: 44px; }
 }
